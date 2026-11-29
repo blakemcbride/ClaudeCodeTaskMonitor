@@ -99,6 +99,7 @@ you last typed in it, and its git or Subversion state. Each session shows:
     background (a build or test run) is still running; it carries on when
     that finishes. Not flagged as stuck however long it takes.
   - **idle**: finished its turn; your move.
+- How long ago the session started.
 - The latest reply (click to expand) and the last tool call, or the one in
   flight.
 - Model, context used and how close it is to the limit, transcript size and

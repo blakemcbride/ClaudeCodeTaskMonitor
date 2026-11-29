@@ -71,6 +71,8 @@ a, .link { color: var(--link); cursor: pointer; text-decoration: underline; back
 .card header .grow { flex: 1; min-width: 0; }
 .card header .name { font-size: 16px; font-weight: 700; margin-right: 8px; }
 .card header .meta { font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
+.card header .started { margin-left: 10px; font-size: 14px; font-weight: 600; }
+.row .who .started { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; color: var(--text); }
 .card header .meta b { color: var(--text); font-weight: 600; }
 .row { display: grid; grid-template-columns: minmax(110px, 180px) 125px 175px 1fr; gap: 12px; padding: 11px 16px; border-top: 1px solid var(--line); }
 .row .who b { display: block; overflow-wrap: anywhere; }
@@ -332,6 +334,8 @@ function renderProject(p) {
   const grow = el("div", "grow");
   const top = el("div");
   top.append(el("span", "name", p.name), el("span", "pill " + p.state, LABEL[p.state] || p.state));
+  // One session: its start time sits up here. Several: each row shows its own.
+  if (p.sessions.length === 1 && p.sessions[0].startedAt) top.append(started(p.sessions[0]));
   grow.append(top);
 
   const meta = el("div", "meta");
@@ -361,14 +365,21 @@ function renderProject(p) {
   });
   head.append(grow, mute);
   card.append(head);
-  for (const s of p.sessions) card.append(renderSession(s));
+  for (const s of p.sessions) card.append(renderSession(s, p.sessions.length > 1));
   return card;
 }
 
-function renderSession(s) {
+function started(s) {
+  const e = el("span", "started", "started " + ago(s.startedAt));
+  e.title = "Session started " + new Date(s.startedAt).toLocaleString();
+  return e;
+}
+
+function renderSession(s, showStart) {
   const row = el("div", "row");
   const who = el("div", "who");
   who.append(el("b", "", s.name), el("span", "", s.title || "pid " + s.pid));
+  if (showStart && s.startedAt) who.append(started(s));
   const pills = el("div", "pills");
   const pill = el("span", "pill " + s.state, s.background ? "background job" : s.rawStatus || LABEL[s.state] || s.state);
   if (s.background) pill.title = "Its turn is over, but a command it started in the background is still running. It carries on when that finishes.";

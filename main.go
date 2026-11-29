@@ -278,7 +278,11 @@ func printText(w io.Writer, snap model.Snapshot, now time.Time) {
 			if s.Stuck {
 				label += " (stuck?)"
 			}
-			fmt.Fprintf(w, "  %-15s %s  pid %d  %s\n", label, s.Name, s.PID, age(s.Since, now))
+			start := ""
+			if s.StartedAt > 0 {
+				start = "  started " + agoText(s.StartedAt, now)
+			}
+			fmt.Fprintf(w, "  %-15s %s  pid %d  %s%s\n", label, s.Name, s.PID, age(s.Since, now), start)
 			if s.Model != "" || s.ContextTokens > 0 {
 				line := strings.TrimPrefix(s.Model, "claude-")
 				if s.ContextLimit > 0 {
