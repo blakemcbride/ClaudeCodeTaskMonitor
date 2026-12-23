@@ -449,7 +449,7 @@ function renderSession(s, showStart) {
   // Model and context get their own column: they are what you check most.
   const full = s.contextPct >= 95;
   const meter = el("div", "meter" + (full ? " full" : s.contextNear ? " near" : ""));
-  meter.append(el("div", "model", s.model ? s.model.replace(/^claude-/, "") : "model unknown"));
+  meter.append(el("div", "model", s.model ? s.model.replace(/^claude-/, "").replace(/\b(\d{1,2})-(\d{1,2})\b/, "$1.$2") : "model unknown"));
   if (s.contextLimit) {
     const bar = el("div", "bar"), fill = el("i");
     fill.style.width = Math.min(100, s.contextPct).toFixed(1) + "%";

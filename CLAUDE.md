@@ -29,7 +29,7 @@ go test ./internal/transcript -run TestName   # one test
 Data flows one way, once a second:
 
 ```
-discover + procinfo + transcript + vcsinfo + usage
+discover + procinfo + transcript + vcsinfo + usage + prices
         -> monitor.Collector.Collect()
         -> model.Build()  -> model.Snapshot (JSON)
         -> server (SSE /api/events)  -> web/index.html
@@ -54,14 +54,19 @@ discover + procinfo + transcript + vcsinfo + usage
 - `internal/usage` fetches plan usage from Anthropic every five minutes
   (server mode only, off with `-no-fetch`) using the token in
   `.credentials.json`, and falls back to the figures cached in
-  `.claude.json`. This is the only outbound request. The token is never
+  `.claude.json`. The token is never
   renewed or written; an expired one is skipped.
+- `internal/prices` keeps the model price and context-window table current by
+  parsing the Markdown tables in two public Anthropic documentation pages
+  every six hours (server mode only, off with `-no-fetch`), and remembers
+  them in `<user cache dir>/ccmon/models.json`. Precedence: settings file,
+  fetched, built-in. This and the usage fetch are the only outbound requests.
 - `internal/monitor` is the only package that touches the disk on a timer.
   It owns the per-session trackers, the CPU sampler and the caches.
 - `internal/model` is pure: it turns the gathered `Input`s into the
   `Snapshot`, applying the state, stuck, context and cost rules.
-  `prices.go` is the model price and context-window table, matched by longest
-  id prefix and overridable from the settings file.
+  `prices.go` is the fallback model price and context-window table, matched by
+  longest id prefix (a version never matches a later version).
 - `internal/server` re-collects every second and pushes a snapshot over SSE
   only when it differs from the last one (compared with `Updated` zeroed).
 - `web/index.html` is the whole front end: inline CSS and JS, no framework,
@@ -78,7 +83,7 @@ package, `model.Session` or `model.Snapshot`, `web/index.html`, and
   git and svn are run in ways that do not modify the working copy (git with
   `GIT_OPTIONAL_LOCKS=0`; svn never contacts the server). The page cannot act
   on sessions; replying or approving from it is deliberately out of scope.
-- **Loopback only** (apart from the usage fetch above). The server binds `127.0.0.1`, accepts only GET/HEAD, and
+- **Loopback only** (apart from the usage and price fetches above). The server binds `127.0.0.1`, accepts only GET/HEAD, and
   `guard` in `server.go` rejects any request whose `Host` or `Origin` is not
   its own. The CSP allows only inline script and style and same-origin
   connections, so the page cannot load anything external.

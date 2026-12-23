@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -24,6 +25,7 @@ import (
 	"github.com/blakemcbride/ClaudeCodeTaskMonitor/internal/discover"
 	"github.com/blakemcbride/ClaudeCodeTaskMonitor/internal/model"
 	"github.com/blakemcbride/ClaudeCodeTaskMonitor/internal/monitor"
+	"github.com/blakemcbride/ClaudeCodeTaskMonitor/internal/prices"
 	"github.com/blakemcbride/ClaudeCodeTaskMonitor/internal/server"
 )
 
@@ -76,7 +78,7 @@ func main() {
 		private   = flag.Bool("private", false, "hide reply text until asked for")
 		noOpen    = flag.Bool("no-open", false, "do not open the browser")
 		noCost    = flag.Bool("no-cost", false, "do not show cost estimates")
-		noFetch   = flag.Bool("no-fetch", false, "do not fetch plan usage from Anthropic; show only what Claude Code cached")
+		noFetch   = flag.Bool("no-fetch", false, "do not fetch plan usage or model prices from Anthropic; use only cached figures")
 		cfgFile   = flag.String("config", configPath(), "settings file")
 		claudeDir = flag.String("claude-dir", discover.ConfigDir(), "Claude Code config directory")
 		showVer   = flag.Bool("version", false, "print the version and exit")
@@ -96,16 +98,6 @@ func main() {
 	flag.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
 	opt := model.DefaultOptions()
-	if len(cfg.Models) > 0 {
-		merged := map[string]model.ModelInfo{}
-		for k, v := range model.DefaultModels {
-			merged[k] = v
-		}
-		for k, v := range cfg.Models {
-			merged[k] = v
-		}
-		opt.Models = merged
-	}
 	if cfg.StuckMinutes != nil {
 		opt.StuckAfter = time.Duration(*cfg.StuckMinutes * float64(time.Minute))
 	}
@@ -127,6 +119,7 @@ func main() {
 	}
 
 	col := monitor.New(*claudeDir, opt)
+	col.Prices = prices.New(prices.CachePath(), cfg.Models)
 
 	if *once {
 		runOnce(col, *asJSON)
@@ -145,6 +138,7 @@ func main() {
 	go srv.Run(stop)
 	if !*noFetch {
 		go col.FetchUsage(stop, 5*time.Minute)
+		go col.Prices.Run(stop, 6*time.Hour)
 	}
 
 	url := "http://" + addr + "/"
@@ -194,6 +188,10 @@ func runOnce(col *monitor.Collector, asJSON bool) {
 	}
 	printText(os.Stdout, snap, time.Now())
 }
+
+// modelVersion finds the version in a model id ("opus-5-6"), which is shown
+// with a dot. A date suffix is too long to match.
+var modelVersion = regexp.MustCompile(`\b(\d{1,2})-(\d{1,2})\b`)
 
 func printText(w io.Writer, snap model.Snapshot, now time.Time) {
 	c := snap.Counts
@@ -284,7 +282,7 @@ func printText(w io.Writer, snap model.Snapshot, now time.Time) {
 			}
 			fmt.Fprintf(w, "  %-15s %s  pid %d  %s%s\n", label, s.Name, s.PID, age(s.Since, now), start)
 			if s.Model != "" || s.ContextTokens > 0 {
-				line := strings.TrimPrefix(s.Model, "claude-")
+				line := modelVersion.ReplaceAllString(strings.TrimPrefix(s.Model, "claude-"), "$1.$2")
 				if s.ContextLimit > 0 {
 					line += fmt.Sprintf("  context %.0f%% (%s of %s)", s.ContextPct, tokens(s.ContextTokens), tokens(s.ContextLimit))
 					if s.ContextNear {

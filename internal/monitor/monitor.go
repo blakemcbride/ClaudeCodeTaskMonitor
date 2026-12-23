@@ -8,6 +8,7 @@ import (
 
 	"github.com/blakemcbride/ClaudeCodeTaskMonitor/internal/discover"
 	"github.com/blakemcbride/ClaudeCodeTaskMonitor/internal/model"
+	"github.com/blakemcbride/ClaudeCodeTaskMonitor/internal/prices"
 	"github.com/blakemcbride/ClaudeCodeTaskMonitor/internal/procinfo"
 	"github.com/blakemcbride/ClaudeCodeTaskMonitor/internal/transcript"
 	"github.com/blakemcbride/ClaudeCodeTaskMonitor/internal/usage"
@@ -19,6 +20,8 @@ import (
 type Collector struct {
 	ConfigDir string
 	Options   model.Options
+	// Prices, when set, supplies Options.Models afresh on every collection.
+	Prices *prices.Table
 	// Sync makes git queries block, for the one-shot text output.
 	Sync bool
 
@@ -111,6 +114,9 @@ func (c *Collector) Collect() model.Snapshot {
 		if !inUse[id] {
 			delete(c.trackers, id)
 		}
+	}
+	if c.Prices != nil {
+		c.Options.Models = c.Prices.Models()
 	}
 	snap := model.Build(inputs, c.host, c.Options, now)
 	snap.Usage = c.usage.Read()

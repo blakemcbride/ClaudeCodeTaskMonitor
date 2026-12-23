@@ -25,6 +25,18 @@ func TestLookupPrefersLongestPrefix(t *testing.T) {
 	}
 }
 
+func TestLookupKeepsVersionsApart(t *testing.T) {
+	models := map[string]ModelInfo{"claude-opus-5": {Input: 1}}
+	for id, want := range map[string]bool{
+		"claude-opus-5": true, "claude-opus-5-20260101": true, "claude-opus-5[1m]": true,
+		"claude-opus-5-7": false, "claude-opus-5-7-20270101": false, "claude-opus-50": false,
+	} {
+		if _, ok := Lookup(models, id); ok != want {
+			t.Errorf("%s: matched=%v", id, ok)
+		}
+	}
+}
+
 func TestWaitingShowsWhatIsAsked(t *testing.T) {
 	f := file(1, "/p", "waiting")
 	f.WaitingFor = "input needed"

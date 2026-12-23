@@ -65,7 +65,7 @@ For a terminal, or over SSH:
 | `-private` | Hide reply text until you click "Show". Useful when sharing your screen. |
 | `-no-open` | Do not open the browser. |
 | `-no-cost` | Do not show cost estimates. |
-| `-no-fetch` | Do not fetch plan usage from Anthropic. See "Privacy and safety". |
+| `-no-fetch` | Do not fetch plan usage or model prices from Anthropic. See "Privacy and safety". |
 | `-claude-dir DIR` | Claude Code's config directory. Default `$CLAUDE_CONFIG_DIR`, else `~/.claude`. |
 | `-config FILE` | Settings file. See below. |
 
@@ -157,18 +157,27 @@ directory (`~/.config` on Linux, `~/Library/Application Support` on macOS,
 }
 ```
 
-`models` adds to or replaces the built-in table. A key matches any model id
-that starts with it. Prices are US dollars per million tokens.
+`models` is rarely needed: `ccmon` keeps its own table current (see below).
+An entry here replaces the fetched or built-in one. A key matches any model id
+that starts with it, except that a version does not match a later one
+(`claude-opus-5` does not match `claude-opus-5-5`). Prices are US dollars per
+million tokens.
 
 ## What to know about the numbers
 
+- **New models and prices** are picked up without updating `ccmon`. While
+  serving, it reads the price and context-window tables in Anthropic's public
+  documentation at startup and every six hours, and remembers them in
+  `ccmon/models.json` in your user cache directory (`~/.cache` on Linux).
+  `-once` uses the remembered copy. If the pages cannot be read, the last
+  known figures are used, then the table built into the program. A model in
+  none of them shows its token count with no percentage or cost.
 - **Context limit.** The transcript records how many tokens are in use but
   not the size of the window. The percentage uses the window size Anthropic
   publishes for the model. If your sessions run with a different limit, set
   `context` for that model in the settings file.
 - **Cost is an estimate.** It multiplies the token counts in the transcript
-  by a built-in price table that will go out of date. It does not include
-  subagents, and on a subscription plan you do not pay per token at all. Use
+  by the published prices. It does not include subagents, and on a subscription plan you do not pay per token at all. Use
   `-no-cost` to hide it.
 - **Stuck is a hint.** A long build or test run also looks like silence.
 - **Subversion.** Only the working copy is read; the server is not contacted,
@@ -182,12 +191,14 @@ that starts with it. Prices are US dollars per million tokens.
 - Local only. The server listens on `127.0.0.1`, accepts only `GET`, and
   rejects requests whose `Host` or `Origin` is not its own, so another web
   page in your browser cannot read your session text through it.
-- One request leaves the machine: every five minutes `ccmon` asks
+- Two kinds of request leave the machine, both to Anthropic. Every five minutes `ccmon` asks
   `api.anthropic.com` for your plan usage, the request Claude Code's own
   `/usage` command makes, using the login token Claude Code keeps in
   `~/.claude/.credentials.json`. The token is read, sent only to that
   address, and never renewed or written; when it has expired `ccmon` waits
-  for Claude Code to renew it. `-no-fetch` turns this off.
+  for Claude Code to renew it. Every six hours it also reads two public
+  documentation pages on `platform.claude.com` for model prices and context
+  sizes, sending nothing about you. `-no-fetch` turns both off.
 - Nothing else is sent anywhere. There is no telemetry, and no session text
   ever leaves the machine.
 
